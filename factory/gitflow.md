@@ -103,6 +103,18 @@ Implementation notes (B1):
 - Findings never print the secret itself, only file, line and rule. Data files under `fixtures`, `testdata` or `mocks` directories are treated as synthetic.
 - Stacked PRs (a base other than the integration branch) need `--stacked-ref` pointing at a recorded approval.
 
+### Push credential only the guard can read (optional)
+
+By default the guard pushes with the credentials of the account it runs under. The agent runs under the same account, so the guard is a policy: nothing but the deny list stops the agent from calling `git push` itself. To make it a lock:
+
+1. Create a fine-grained token with push access to the factory's target repos only (no workflow, admin or merge rights).
+2. Store it in a file owned by an account the agent does not run as, outside every working copy, mode 600.
+3. Run the guard under that account (a service user, or a sandbox the agent cannot enter) with `FACTORY_PUSH_CREDENTIAL_FILE=<absolute path>`.
+
+With the variable set, the guard refuses a file that is not a regular file owned by its user, is group or world readable (POSIX), or lives inside the working copy. It strips `GH_TOKEN`, `GITHUB_TOKEN`, askpass, the ssh agent, `GIT_CONFIG_*` and the user's git config from the child process, pushes only to an `https://github.com` remote, and scrubs the token from anything it prints. On Windows it cannot read ACLs, so the isolation must come from a separate Windows account.
+
+Limits: this narrows what the agent can do by itself, it does not make the box safe. An agent that can run commands as the guard's account, or read its process environment, still gets the token. Without the variable the behaviour is unchanged.
+
 It logs every decision as an event. Git hooks inside target repos are not used because the factory does not add files to repos it does not own.
 
 ## 10. Merging and cleanup

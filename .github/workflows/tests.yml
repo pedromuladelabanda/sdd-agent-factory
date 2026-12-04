@@ -1,12 +1,18 @@
 name: tests
 
 # Manual only: run it from the Actions tab when you want it, so no minutes are spent by surprise.
+# Windows is in the matrix because part of the guard code (path and shell handling) is Windows-specific and its tests
+# are skipped on Linux. On a private repo Windows minutes count double; public repos run free.
 on:
   workflow_dispatch:
 
 jobs:
   pytest:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

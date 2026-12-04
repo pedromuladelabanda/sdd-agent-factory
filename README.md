@@ -11,6 +11,7 @@ It is extracted from a personal setup that orchestrates several private reposito
 | Script | What it enforces |
 |---|---|
 | `git_guard.py` | The only way an agent pushes a branch or opens a PR. Checks the branch name, protected branches, secrets in the diff, workflow and infrastructure changes, that verification ran on this exact commit, and the repo's `ask_first` list. Never forces, never merges. Secrets are never printed. |
+| `push_credential.py` | Optional. With `FACTORY_PUSH_CREDENTIAL_FILE` set, the guard pushes with a token read from that file and strips every ambient credential from the child process. It only helps if the agent's account cannot read the file (see `factory/gitflow.md`). |
 | `tdd_gate.py` | Red must be red for the right reason (an assertion failed, not an import error), green must be green with no skipped acceptance tests, and the tests must be unaltered since the red commit. |
 | `plan_lint.py` | Mechanical check of a plan against the template: sections present, no placeholders, every acceptance criterion mapped to a test. |
 | `headless_policy.py` + `config/runner-settings.json` | What an unattended agent may run. Push, merge, `rm -rf`, network tools and secret paths are denied. |

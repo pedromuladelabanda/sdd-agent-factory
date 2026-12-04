@@ -29,6 +29,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from factory_common import EVENTS, ROOT, emit_event, load_repo, read_events, repo_workdir
+from push_credential import CREDENTIAL_ENV, CredentialError, check_remote, gh_env, git_push_env, load_credential
 from registry_policy import InvalidRegistry, registry_entry, release_policy
 
 ALWAYS_PROTECTED = {"develop", "staging", "main", "master"}
@@ -834,6 +835,30 @@ def main() -> None:
         sys.exit(2)
 
 
+def configured_credential(workdir: Path):
+    """The push credential when FACTORY_PUSH_CREDENTIAL_FILE is set, else None (legacy: the user's own credentials)."""
+    path = os.environ.get(CREDENTIAL_ENV)
+    if not path:
+        return None
+    cred = load_credential(path, forbidden_roots=roots_for(workdir))
+    if not cred.permissions_verified:
+        print("note: file permissions cannot be verified on this OS; isolate the credential with a separate account",
+              file=sys.stderr)
+    return cred
+
+
+def guarded_push(workdir: Path, branch: str, cred):
+    """git push of one branch. With a credential: https remote on an allowed host only, token as the only identity."""
+    if cred is None:
+        return git(workdir, "push", "-u", "origin", f"{branch}:{branch}")
+    url = git(workdir, "remote", "get-url", "--push", "origin")
+    if url.returncode != 0:
+        raise CredentialError("the push remote could not be read")
+    check_remote(url.stdout)
+    return run_tool([tool_path("git", workdir), "push", "-u", "origin", f"{branch}:{branch}"], workdir,
+                    env=git_push_env(tool_env(workdir), cred))
+
+
 def run_action(a: argparse.Namespace, repo: dict, workdir: Path) -> None:
     if a.action == "record-verify":
         sys.exit(record_verify(repo, a.item, workdir, a.timeout))
@@ -856,19 +881,30 @@ def run_action(a: argparse.Namespace, repo: dict, workdir: Path) -> None:
 
     result_msg = f"{a.action} {verdict}"
     if not refused and a.action in ("push", "pr"):
-        push = git(workdir, "push", "-u", "origin", f"{a.branch}:{a.branch}")
-        if push.returncode != 0:
+        try:
+            cred = configured_credential(workdir)
+            push = guarded_push(workdir, a.branch, cred)
+        except CredentialError as exc:
+            cred = None
+            push = None
+            result_msg = f"{a.action} refused: push credential"
+            refused = [{"id": "push-credential", "ok": False, "detail": str(exc)}]
+            print(f"refused: {exc}", file=sys.stderr)
+        if push is not None and push.returncode != 0:
             result_msg = f"{a.action} push failed"
-            refused = [{"id": "push", "ok": False, "detail": push.stderr.strip()[:200]}]
-            print(push.stderr.strip()[:300], file=sys.stderr)
-        elif a.action == "pr":
+            err = cred.scrub(push.stderr) if cred else push.stderr
+            refused = [{"id": "push", "ok": False, "detail": err.strip()[:200]}]
+            print(err.strip()[:300], file=sys.stderr)
+        elif push is not None and a.action == "pr":
             base = a.base or repo["integration_branch"]
             pr = run_tool([tool_path("gh", workdir), "pr", "create", "--base", base, "--head", a.branch,
-                           "--title", a.title, "--body-file", str(body)], workdir, env=tool_env(workdir))
+                           "--title", a.title, "--body-file", str(body)], workdir,
+                          env=gh_env(tool_env(workdir), cred) if cred else tool_env(workdir))
             if pr.returncode != 0:
                 result_msg = "pr creation failed"
-                refused = [{"id": "gh-pr-create", "ok": False, "detail": pr.stderr.strip()[:200]}]
-                print(pr.stderr.strip()[:300], file=sys.stderr)
+                err = cred.scrub(pr.stderr) if cred else pr.stderr
+                refused = [{"id": "gh-pr-create", "ok": False, "detail": err.strip()[:200]}]
+                print(err.strip()[:300], file=sys.stderr)
             else:
                 print(pr.stdout.strip())
     emit_event(a.repo, a.item, "release", "git_guard", "blocked" if refused else "done", result_msg,
