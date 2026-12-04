@@ -1,0 +1,120 @@
+# Registry of every repository the factory controls.
+# autonomy:
+#   observe     - read only: collect status, no branches, no PRs
+#   supervised  - agents work on feature branches and prepare PRs; the owner approves before each push/PR
+#   autonomous  - agents may push feature branches and open PRs against integration_branch after the
+#                 review gate (never merge, never push to integration/default)
+# sdd: the spec method of the repo. the owner decides which method each repo uses (state/decisions.md);
+#      repos still on another method are migrating, phase by phase. Agents follow the repo's current method until
+#      its migration PR is merged, they do not replace it on their own.
+# go_ahead_required: per-repo optional boolean, absent means false, never in defaults; set true when the repo constitution requires the owner's explicit go-ahead (invalid together with pr_go_ahead: auto); changing it is the owner's decision.
+
+# New fields (factory v2, see factory/*.md). Every repo inherits `defaults` below; a repo overrides only what differs.
+#   standards         factory/standards: core plus the stack profiles that apply (stacks/<name>.md)
+#   design_reference  path to a design system or UX guidance, or "existing UI"
+#   merge_strategy    merge | squash | rebase (default merge, a repo's criterion; the factory never merges)
+#   gates             human gates and their state: manual | shadow | auto (factory/autonomy.md). Raising any is the owner's decision
+#   audit_sample      share of auto-passed items the owner still reviews
+#   slack.visibility  summary_only | full (factory/slack.md section 8)
+#   tdd               how to run and parse AC tests (factory/tdd.md section 8)
+#   inputs            automatic inputs policy (factory/inputs.md section 9)
+#   production        true once the repo runs in production (enables bugfix/<task> naming for monitoring bugs)
+#   notify            telegram today; a list such as [slack, telegram] once the Slack app exists
+#   headless_allow    Bash(...) patterns an unattended agent may run in this repo, beyond config/runner-settings.json:
+#                     its verify and test commands. Empty or absent means none. Checked by scripts/headless_policy.py
+#                     (no push, merge, network, chaining or wildcard-only patterns). Widening it is the owner's decision
+
+version: 2
+owner: example-owner
+
+defaults:
+  production: false
+  merge_strategy: merge
+  audit_sample: 0.2
+  slack:
+    visibility: full
+  gates:
+    classification: manual          # G1
+    spec_simple: manual             # G2
+    spec_complex: manual            # G3
+    plan: manual                    # G4
+    pr_go_ahead: manual             # G5
+    merge_integration: manual       # G6
+  inputs:
+    github_issues:
+      enabled: false                # turned on when the poller exists (inputs.md I2)
+      accept_authors: [example-owner]
+      accept_label: factory
+      poll_seconds: 300
+    monitoring:
+      transport: none               # github-issue | slack | webhook | none; tool choice deferred
+      label: monitoring
+      auto_start: diagnosis         # diagnosis | candidate
+      max_auto_per_day: null        # no daily cap for now 
+    ci:
+      on_failure: diagnose
+    advisories:
+      enabled: false
+      policy: candidate
+
+
+repos:
+  - name: example-service
+    visibility: private
+    default_branch: main
+    integration_branch: develop
+    sdd: speckit
+    autonomy: supervised            # observe | supervised | autonomous; start low, raise with evidence
+    stack: [python, fastapi]
+    verify: "python -m pytest"
+    local_clone: ../example-service
+    instructions: [CLAUDE.md, .specify/memory/constitution.md]
+    ask_first: [".github/workflows", "cloud infrastructure", "secrets", "real sample data", "merging"]
+    ci: "manual only"
+    notify: telegram
+    standards: [core, python]
+    design_reference: "existing UI"
+    slack:
+      visibility: summary_only      # sensitive domain data: no raw spec text or diffs in chat
+    tdd:
+      test_command: "python -m pytest --junitxml=report.xml"
+      report_format: junit
+      ac_tag_convention: "AC-<n> in the test name"
+      ignore_markers: ["@pytest.mark.skip", "xfail"]
+
+  - name: example-web
+    visibility: private
+    default_branch: main
+    integration_branch: main        # no develop branch; feature branches + PR to main
+    sdd: speckit
+    autonomy: supervised
+    stack: [typescript, pnpm, vitest]
+    verify: "corepack pnpm install && corepack pnpm typecheck && corepack pnpm test"
+    headless_allow: ["Bash(corepack pnpm *)"]
+    local_clone: ../example-web
+    instructions: [README.md, specs/, .specify/memory/constitution.md]
+    ask_first: [".github/workflows", "database migrations on live DB", "deploys", "secrets"]
+    ci: "reusable workflow; manual dispatch only"
+    notify: telegram
+    standards: [core, typescript]
+    design_reference: "existing UI"
+    tdd:
+      test_command: "corepack pnpm test"
+      report_format: junit
+      ac_tag_convention: "AC-<n> in the test name"
+      ignore_markers: [".only", ".skip", "xit"]
+
+  - name: software-factory         # the control plane itself; the guards expect this exact name
+    visibility: public
+    default_branch: main
+    integration_branch: main
+    sdd: speckit
+    autonomy: supervised
+    stack: [python, bash]
+    verify: "python -m pytest tests && python scripts/validate_registry.py"
+    local_clone: .
+    instructions: [CLAUDE.md, factory/constitution.md]
+    ask_first: [".github/workflows", "cloud infrastructure", "billing", "secrets", "autonomy levels and gates"]
+    ci: "none"
+    notify: telegram
+    standards: [core, python, infra-shell]   # guard scripts are safety code: tests must stay green

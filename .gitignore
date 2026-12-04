@@ -1,0 +1,9 @@
+local-secrets/
+state/.watch-seen
+state/status.json
+state/runs/**/*.step.json
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+var/

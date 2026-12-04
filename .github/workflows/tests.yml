@@ -1,0 +1,17 @@
+name: tests
+
+# Manual only: run it from the Actions tab when you want it, so no minutes are spent by surprise.
+on:
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest pyyaml
+      - run: python scripts/validate_registry.py
+      - run: python -I -m pytest tests -q
