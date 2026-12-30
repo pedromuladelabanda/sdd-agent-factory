@@ -649,7 +649,8 @@ def run_checks(repo: dict, item: str, workdir: Path, branch: str, base: str | No
     add("conventional-commits", not bad, f"{len(subjects)} commit(s) checked" + (f"; not conventional: {bad[0][:60]}" if bad else ""))
 
     # evidence in the event log
-    verify = last_event(events, name, item, lambda e: (e.get("data") or {}).get("kind") == "verify")
+    verify = last_event(events, name, item, lambda e: e.get("agent") == "git_guard" and e.get("phase") == "implement"
+                        and (e.get("data") or {}).get("kind") == "verify")
     verified = bool(verify) and verify["data"].get("head") == head and verify["data"].get("result") == "green"
     add("verify-green-for-head", verified,
         "verify command recorded green for this HEAD" if verified else "no green verify recorded for the current HEAD (run record-verify)")

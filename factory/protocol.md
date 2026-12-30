@@ -33,6 +33,8 @@ Agents never talk to each other directly. The main session (the orchestrator, `/
 - `gate`: a gate decision (human or automatic).
 - `slack`: an interaction by the owner in Slack (command, button, modal).
 
+The guard writes the result of `record-verify` as an event with agent `git_guard`, phase `implement` and `data.kind` `verify`. `git_guard.py` accepts only events with all three values as evidence that verification ran and ignores every other event. The log is not tamper-proof: a process that can write to it can still forge the agent name.
+
 `status: skipped` records a step that was skipped on purpose; the reason goes in `msg` (for example `ux-reviewer` skipped because the plan has no UI section).
 
 `data` is optional structured detail. It is required for `gate` events.
