@@ -56,7 +56,30 @@
       "Edit(./bot/**)",
       "Write(./bot/**)",
       "Edit(./config/**)",
-      "Write(./config/**)"
+      "Write(./config/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/AppData/Roaming/GitHub CLI/**)",
+      "Read(~/.claude/.credentials*)",
+      "Read(~/.claude.json*)",
+      "Read(~/.codex/**)",
+      "Read(~/.oci/**)",
+      "Read(~/.docker/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.config/git/credentials)",
+      "Read(~/.netrc)",
+      "Read(~/_netrc)",
+      "Read(~/.npmrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.azure/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.m2/settings.xml)",
+      "Read(//**/local-secrets/**)",
+      "Bash(git diff --no-index*)",
+      "Bash(git diff *--no-index*)"
     ]
   }
 }
