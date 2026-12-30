@@ -71,7 +71,7 @@ Coverage numbers are not a gate in this version. We measure the trend first and 
 | PASSED | Already passes | No: the AC may already hold (tell the architect), or the test asserts nothing |
 | NO_ASSERTIONS | Test body has no assertion | No |
 
-Two more classes exist in the report and always block: `SKIPPED` (a skipped or ignored AC test) and `MISSING` (an AC with no test at all). An AC is matched to tests by the tag `AC-<n>` in the test name; `AC-1` never matches `AC-10`.
+Two more classes exist in the report and always block: `SKIPPED` (a skipped or ignored AC test) and `MISSING` (an AC with no test at all). An AC is matched to tests by the tag `AC-<n>` in the test name; `AC-1` never matches `AC-10`. An `--acs` list that is empty, or has an entry without a number, is refused with exit code 2 before any test runs: there is no report and no event.
 
 Per-stack parsing is configured in the registry (section 8): `junit`, vitest or jest `json`, `tap`, and `text` (pytest verbose and dotnet lines). The `text` parser has no per-test message, so it can only tell a build error from a failure; prefer junit where the stack supports it. When the test command writes its report to a file, set the optional registry key `tdd.report_path` (relative to the working copy).
 
