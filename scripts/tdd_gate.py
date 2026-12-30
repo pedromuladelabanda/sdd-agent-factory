@@ -280,8 +280,12 @@ def main() -> None:
             p.error("immutable needs --workdir and --red-commit")
         report = check_immutable(Path(a.workdir).resolve(), a.red_commit, a.test_paths)
     else:
-        if not (a.repo and a.acs):
+        if not (a.repo and a.acs is not None):
             p.error(f"{a.mode} needs --repo and --acs")
+        acs = [x.strip() for x in a.acs.split(",") if x.strip()]
+        if not acs or not all(re.search(r"\d", ac) for ac in acs):  # an id without a number would match any AC test
+            print("no valid AC id in --acs", file=sys.stderr)
+            sys.exit(2)
         from factory_common import load_repo, repo_workdir
         repo = load_repo(a.repo)
         tdd = repo.get("tdd")
@@ -290,7 +294,6 @@ def main() -> None:
             sys.exit(2)
         workdir = repo_workdir(repo, a.workdir)
         fmt = a.format or tdd["report_format"]
-        acs = [x.strip() for x in a.acs.split(",") if x.strip()]
         if a.input:
             content = Path(a.input).read_text(encoding="utf-8", errors="replace")
         elif a.run:
