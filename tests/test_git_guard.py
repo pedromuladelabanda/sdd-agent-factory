@@ -50,7 +50,7 @@ def commit(work, name, content, message="feat(010-demo): add thing"):
 def good_events(work, **over):
     head = git(work, "rev-parse", "HEAD")
     events = [
-        {"repo": "demo", "item": ITEM, "phase": "implement", "status": "done",
+        {"repo": "demo", "item": ITEM, "phase": "implement", "agent": "git_guard", "status": "done",
          "data": {"kind": "verify", "head": head, "result": "green"}},
         {"repo": "demo", "item": ITEM, "phase": "certify", "status": "done"},
         {"repo": "demo", "item": ITEM, "phase": "gate", "status": "done",

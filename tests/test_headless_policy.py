@@ -92,3 +92,23 @@ def test_the_field_is_optional():
 
 
 
+# ------------------------------------------------------------------ common credential stores (defence in depth, no sandbox)
+
+CREDENTIAL_READS = [
+    "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.config/gh/**)", "Read(~/AppData/Roaming/GitHub CLI/**)",
+    "Read(~/.claude/.credentials*)", "Read(~/.claude.json*)", "Read(~/.codex/**)", "Read(~/.oci/**)",
+    "Read(~/.docker/**)", "Read(~/.kube/**)", "Read(~/.git-credentials)", "Read(~/.config/git/credentials)",
+    "Read(~/.netrc)", "Read(~/_netrc)", "Read(~/.npmrc)", "Read(~/.pypirc)", "Read(~/.gnupg/**)", "Read(~/.azure/**)",
+    "Read(~/.config/gcloud/**)", "Read(~/.m2/settings.xml)", "Read(//**/local-secrets/**)",
+]
+
+
+@pytest.mark.parametrize("rule", CREDENTIAL_READS)
+def test_the_runner_cannot_read_the_credential_stores_of_the_user(rule):
+    assert rule in settings()["deny"]
+
+
+@pytest.mark.parametrize("rule", ["Bash(git diff --no-index*)", "Bash(git diff *--no-index*)"])
+def test_the_explicit_no_index_flag_is_denied(rule):
+    # Partial on purpose: git also enters this mode without the flag when a path is outside the working tree.
+    assert rule in settings()["deny"]
